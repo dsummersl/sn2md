@@ -3,7 +3,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
-from sn2md.importers.atelier import read_tiles_data, spd_to_png, tid_to_row_col, START_INDEX
+
+from sn2md.importers.atelier import START_INDEX, read_tiles_data, spd_to_png, tid_to_row_col
+
 
 @pytest.mark.parametrize("tid, row, col", [
     (START_INDEX, 0, 0),

@@ -6,9 +6,8 @@ from unittest.mock import Mock, mock_open, patch
 
 import pytest
 
-from sn2md.importer import create_notebook_context
-
 from sn2md.importer import (
+    create_notebook_context,
     import_supernote_directory_core,
     import_supernote_file_core,
     verify_metadata_file,

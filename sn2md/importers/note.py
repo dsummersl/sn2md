@@ -1,12 +1,12 @@
 import logging
 import os
-from typing import Callable
+from collections.abc import Callable
 from unittest.mock import patch
-
-from sn2md.types import ImageExtractor
 
 import supernotelib as sn
 from supernotelib.converter import ImageConverter, VisibilityOverlay
+
+from sn2md.types import ImageExtractor
 
 logger = logging.getLogger(__name__)
 

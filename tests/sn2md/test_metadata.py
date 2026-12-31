@@ -1,6 +1,8 @@
 import os
+
 import pytest
 import yaml
+
 from sn2md.metadata import check_metadata_file, write_metadata_file
 from sn2md.types import ConversionMetadata
 

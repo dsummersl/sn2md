@@ -1,12 +1,10 @@
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 import supernotelib as sn
 
-from pathlib import Path
-
-from sn2md.importers.note import (convert_notebook_to_pngs,
-                                   convert_pages_to_pngs, load_notebook)
+from sn2md.importers.note import convert_notebook_to_pngs, convert_pages_to_pngs, load_notebook
 
 FIXTURE_DIR = Path(__file__).parent.parent / "fixtures"
 
