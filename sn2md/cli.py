@@ -90,6 +90,7 @@ def cli(ctx, config, output, force, progress, level, model):
     ctx.obj = {}
     try:
         ctx.obj["config"] = get_config(config)
+        model = model or ctx.obj["config"].model
         check_attribute_support(ctx.obj["config"], model)
     except ValueError as e:
         raise click.ClickException(f"Invalid configuration ({config}): {e}") from e

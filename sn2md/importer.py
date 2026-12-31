@@ -6,18 +6,20 @@ import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
+from typing import Any
 
 from jinja2 import Template
 from supernotelib import Notebook
 from tqdm import tqdm
 
 from sn2md.ai_utils import image_to_markdown, image_to_text
-from sn2md.attributes import JINJA_ENV, extract_attributes, filename_safe
+from sn2md.attributes import extract_attributes
 from sn2md.importers.atelier import AtelierExtractor
 from sn2md.importers.note import NotebookExtractor, convert_binary_to_image
 from sn2md.importers.pdf import PDFExtractor
 from sn2md.importers.png import PNGExtractor
-from sn2md.metadata import check_metadata_file, write_metadata_file
+from sn2md.metadata import check_metadata_file, check_output_unclaimed, write_metadata_file
+from sn2md.templates import JINJA_ENV, render_output_filename
 from sn2md.types import Config, ImageExtractor
 
 logger = logging.getLogger(__name__)
@@ -136,8 +138,8 @@ def create_context(
     file_name: str,
     model: str,
     template_output: str,
+    attributes: dict[str, Any],
     image_relative_path: str = ".",
-    attributes: dict | None = None,
 ) -> dict:
     file_basename = os.path.splitext(os.path.basename(file_name))[0]
     images = [
@@ -154,7 +156,7 @@ def create_context(
         "markdown": template_output,
         "llm_output": template_output,
         "images": images,
-        "attributes": attributes or {},
+        "attributes": attributes,
         **create_basic_context(file_basename, file_name),
     }
 
@@ -183,10 +185,7 @@ def generate_output(
 ) -> None:
     jinja_markdown = template.render(context)
 
-    output_filename_template = JINJA_ENV.from_string(config.output_filename_template)
-    output_filename = output_filename_template.render(
-        {**context, "attributes": filename_safe(context["attributes"])}
-    )
+    output_filename = render_output_filename(config.output_filename_template, context)
 
     output_path_template = Template(config.output_path_template)
     output_path = output_path_template.render(context)
@@ -197,6 +196,8 @@ def generate_output(
     os.makedirs(image_full_path, exist_ok=True)
 
     output_path_and_file = os.path.join(output_path, output_filename)
+    if context["attributes"]:
+        check_output_unclaimed(file_name, output_path_and_file)
     with open(output_path_and_file, "w") as f:
         _ = f.write(jinja_markdown)
     logger.debug("Wrote output to %s", output_path_and_file)
@@ -269,8 +270,8 @@ def import_supernote_file_core(
             file_name,
             model,
             template_output,
-            image_relative_path,
             attributes,
+            image_relative_path,
         )
 
         generate_output(pngs, config, context, file_name, output, template, image_path_full)

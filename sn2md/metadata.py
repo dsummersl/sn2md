@@ -127,6 +127,22 @@ def check_metadata_file(
     return None
 
 
+def check_output_unclaimed(source_file: str, output_file: str) -> None:
+    """Raise a ValueError if the output file was generated from another source file."""
+    metadata_path = os.path.join(os.path.dirname(output_file), ".sn2md.metadata.yaml")
+    if not os.path.exists(metadata_path):
+        return
+
+    for entry in _load_metadata_entries(metadata_path):
+        if entry.output_file != output_file or not os.path.exists(entry.input_file):
+            continue
+        if not os.path.samefile(entry.input_file, source_file):
+            message = f"{output_file} was already generated from {entry.input_file}"
+            # Directory imports skip files on ValueError, so make sure this is visible.
+            logger.error("Skipping %s: %s", source_file, message)
+            raise ValueError(message)
+
+
 def write_metadata_file(source_file: str, output_file: str) -> None:
     """Write the source hash and path to the metadata file."""
     output_path = os.path.dirname(output_file)

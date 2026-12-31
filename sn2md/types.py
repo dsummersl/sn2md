@@ -1,10 +1,13 @@
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from dataclasses import field
 from typing import Any, Literal
 
 from pydantic import ConfigDict, field_validator
 from pydantic.dataclasses import dataclass
 from supernotelib import Notebook
+
+from sn2md.templates import uses_variable
 
 TO_MARKDOWN_TEMPLATE = """###
 Context (the last few lines of markdown from the previous page):
@@ -75,6 +78,23 @@ class Attribute:
     response_type: Literal["string", "list"] = "string"
 
 
+def _reject_misplaced_settings(names: Iterable[str], settings: Iterable[str]) -> None:
+    # TOML puts every key that follows [attributes] in that table.
+    misplaced = [name for name in names if name in settings]
+    if misplaced:
+        raise ValueError(
+            f"{', '.join(misplaced)}: not allowed as an attribute name. "
+            "If this is a setting, move it above [attributes]"
+        )
+
+
+def _reject_invalid_names(names: Iterable[str]) -> None:
+    # Names like `items` would resolve to the dict method in templates.
+    invalid = [name for name in names if not name.isidentifier() or hasattr(dict, name)]
+    if invalid:
+        raise ValueError(f"{', '.join(invalid)}: not usable as an attribute name")
+
+
 # Errors must not echo the input, which can contain the API key.
 @dataclass(config=ConfigDict(hide_input_in_errors=True))
 class Config:
@@ -101,24 +121,22 @@ class Config:
     # Attributes of the whole document, extracted by the LLM from the converted text.
     attributes: dict[str, Attribute] = field(default_factory=dict)
 
+    @field_validator("output_path_template", "image_output_path_template")
+    @classmethod
+    def _reject_attributes_in_path(cls, template: str) -> str:
+        # These paths are needed before the LLM is called, to check for changes.
+        if uses_variable(template, "attributes"):
+            raise ValueError("attributes can't be used in this template")
+        return template
+
     @field_validator("attributes", mode="before")
     @classmethod
-    def _parse_attributes(cls, value: Any) -> Any:
+    def _expand_prompt_shorthand(cls, value: Any) -> Any:
         if not isinstance(value, dict):
             return value
 
-        # TOML puts every key that follows [attributes] in that table.
-        misplaced = [name for name in value if name in cls.__annotations__]
-        if misplaced:
-            raise ValueError(
-                f"{', '.join(misplaced)}: not allowed as an attribute name. "
-                "If this is a setting, move it above [attributes]"
-            )
-        # Names like `items` would resolve to the dict method in templates.
-        invalid = [n for n in value if not str(n).isidentifier() or hasattr(dict, str(n))]
-        if invalid:
-            raise ValueError(f"{', '.join(map(str, invalid))}: not usable as an attribute name")
-
+        _reject_misplaced_settings(value, cls.__annotations__)
+        _reject_invalid_names(value)
         return {n: {"prompt": v} if isinstance(v, str) else v for n, v in value.items()}
 
     def __post_init__(self):

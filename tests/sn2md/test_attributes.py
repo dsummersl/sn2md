@@ -7,9 +7,10 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
-from sn2md.attributes import build_schema, extract_attributes, filename_safe
+from sn2md.attributes import build_schema, extract_attributes
 from sn2md.cli import cli, get_config
-from sn2md.importer import import_supernote_file_core
+from sn2md.importer import import_supernote_directory_core, import_supernote_file_core
+from sn2md.importers.png import PNGExtractor
 from sn2md.types import Config
 
 ATTRIBUTES = {
@@ -54,15 +55,12 @@ def convert(tmp_path, config):
 
 def test_build_schema():
     schema = build_schema(Config(attributes=ATTRIBUTES).attributes)
-    assert schema["properties"] == {
-        "summary": {"type": "string", "description": "One sentence"},
-        "people": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "People mentioned",
-        },
-    }
+    summary, people = schema["properties"]["summary"], schema["properties"]["people"]
+    assert (summary["type"], summary["description"]) == ("string", "One sentence")
+    assert (people["type"], people["description"]) == ("array", "People mentioned")
+    assert people["items"] == {"type": "string"}
     assert schema["required"] == ["summary", "people"]
+    assert schema["additionalProperties"] is False
 
 
 def test_default_template_writes_attributes_to_front_matter(tmp_path, fake_model):
@@ -92,32 +90,78 @@ def test_no_attributes_makes_no_extra_call(tmp_path, fake_model):
     assert lines[2:5] == ["tags: supernote", "---", ""]
 
 
-def test_attributes_in_filename_cannot_change_path(tmp_path, fake_model):
-    fake_model.reply = '{"title": "../../a/b"}'
+TITLE_CONFIG = {
+    "attributes": {"title": "Title"},
+    "output_filename_template": "{{attributes.title}}.md",
+}
+
+
+@pytest.mark.parametrize(
+    "title, expected",
+    [
+        ("Plan", "Plan.md"),
+        ("../../a/b", "-..-a-b.md"),
+        ("What?\nNow: this", "What--Now- this.md"),
+        ("", "test.md"),
+        (" . ", "test.md"),
+        ("x" * 300, "x" * 200 + ".md"),
+        ("é" * 300, "é" * 100 + ".md"),
+    ],
+)
+def test_attributes_in_filename(tmp_path, fake_model, title, expected):
+    fake_model.reply = json.dumps({"title": title})
+    assert convert(tmp_path, Config(**TITLE_CONFIG)) == [expected]
+
+
+def test_filename_from_several_long_attributes(tmp_path, fake_model):
+    fake_model.reply = json.dumps({"a": "x" * 300, "b": ["y" * 300]})
     config = Config(
-        attributes={"title": ""}, output_filename_template="{{attributes.title}}.md"
+        attributes={"a": "A", "b": {"response_type": "list"}},
+        output_filename_template="{{attributes.a}}-{{attributes.b | join(' ')}}.md",
     )
-    assert convert(tmp_path, config) == ["..-..-a-b.md"]
+    [name] = convert(tmp_path, config)
+    assert len(name) == 255
+    assert name.endswith("y.md")
 
 
-def test_filename_safe_list():
-    assert filename_safe({"x": ["a/b", "c\nd"]}) == {"x": ["a-b", "c-d"]}
+def test_same_filename_does_not_overwrite_another_document(tmp_path, fake_model, caplog):
+    fake_model.reply = '{"title": "Meeting"}'
+    source = tmp_path / "in"
+    source.mkdir()
+    for name in ("a.png", "b.png"):
+        (source / name).write_bytes(b"\x89PNG\r\n\x1a\n")
+    config = Config(**TITLE_CONFIG, output_path_template="notes")
+    out = str(tmp_path / "out")
+
+    import_supernote_directory_core(str(source), out, config)
+    assert "Meeting.md was already generated from" in caplog.text
+
+    # The document that owns the name can still be converted again.
+    with open(tmp_path / "out/notes/.sn2md.metadata.yaml") as f:
+        [entry] = yaml.safe_load(f)["files"]
+    import_supernote_file_core(PNGExtractor(), entry["input_file"], out, config, force=True)
+
+
+@pytest.mark.parametrize("setting", ["output_path_template", "image_output_path_template"])
+def test_attributes_in_path_templates_are_rejected(setting):
+    with pytest.raises(ValueError, match=f"{setting}\n.*attributes can't be used"):
+        Config(**{setting: "{{attributes.title}}"})
 
 
 @pytest.mark.parametrize(
     "reply, error",
     [
-        ("nope", "valid JSON"),
-        ("[]", "an object"),
-        ('{"summary": "x"}', "invalid attributes: people"),
-        ('{"summary": 1, "people": []}', "invalid attributes: summary"),
+        ("nope", "Invalid JSON"),
+        ("[]", "should be an object"),
+        ('{"summary": "x"}', "people\n.*Field required"),
+        ('{"summary": 1, "people": []}', "summary\n.*valid string"),
     ],
 )
 def test_bad_reply(fake_model, caplog, reply, error):
     fake_model.reply = reply
     with pytest.raises(ValueError, match=error):
         extract_attributes("text", Config(attributes=ATTRIBUTES), "fake")
-    assert error in caplog.text
+    assert "The model returned invalid attributes" in caplog.text
 
 
 @pytest.mark.parametrize("name", ["items", "two words", "template"])

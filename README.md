@@ -220,7 +220,7 @@ Notes:
 
 - An attribute named `tags` or `created` replaces the default one.
 - In your own `template`, use `{{ attributes.summary }}`. In front matter, use `{{ attributes.summary | to_yaml }}`, which quotes the value.
-- They also work in `output_filename_template` (slashes are replaced with `-`), but a re-run can produce a different name and leave the old file behind. They are not available in `output_path_template` or `image_output_path_template`.
+- They also work in `output_filename_template` (characters that are unsafe in file names are replaced, long names are shortened, and an empty name becomes the source file's name). A re-run can produce a different name and leave the old file behind. If two documents get the same name in the same directory, the second fails rather than overwriting the first. They can't be used in `output_path_template` or `image_output_path_template`.
 - Extraction takes one more LLM call per document, using the converted text. It requires a model with [schema support](https://llm.datasette.io/en/stable/schemas.html).
 
 ### Other LLM Models

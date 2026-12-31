@@ -1,18 +1,15 @@
-import json
 import logging
-import re
-from typing import Any
+from typing import Annotated, Any
 
 import llm
-from jinja2 import Environment
+from pydantic import Field, TypeAdapter
+from typing_extensions import TypedDict
 
 from sn2md.types import Attribute, Config
 
 logger = logging.getLogger(__name__)
 
-# JSON strings and lists are valid YAML (and, unlike `tojson`, this leaves quotes readable).
-JINJA_ENV = Environment()
-JINJA_ENV.filters["to_yaml"] = lambda value: json.dumps(value, ensure_ascii=False)
+RESPONSE_TYPES: dict[str, Any] = {"string": str, "list": list[str]}
 
 ATTRIBUTES_PROMPT = """The document below was transcribed from a handwritten note, drawing or PDF.
 Fill in the requested fields for the document as a whole:
@@ -23,60 +20,37 @@ Document:
 """
 
 
-def _attribute_schema(attribute: Attribute) -> dict[str, Any]:
-    schema: dict[str, Any] = {"type": "string"}
-    if attribute.response_type == "list":
-        schema = {"type": "array", "items": {"type": "string"}}
-    if attribute.prompt:
-        schema["description"] = attribute.prompt
-    return schema
+def _response_adapter(attributes: dict[str, Attribute]) -> TypeAdapter[dict[str, Any]]:
+    """Build the type of the LLM's response, which provides its schema and validation."""
+    fields = {
+        name: Annotated[
+            RESPONSE_TYPES[attribute.response_type], Field(description=attribute.prompt or None)
+        ]
+        for name, attribute in attributes.items()
+    }
+    return TypeAdapter(TypedDict("Attributes", fields))  # type: ignore[operator]
 
 
 def build_schema(attributes: dict[str, Attribute]) -> dict[str, Any]:
-    """Build the JSON schema that describes the configured attributes."""
-    return {
-        "type": "object",
-        "properties": {name: _attribute_schema(a) for name, a in attributes.items()},
-        "required": list(attributes),
-        "additionalProperties": False,
-    }
+    return {**_response_adapter(attributes).json_schema(), "additionalProperties": False}
 
 
-def check_attribute_support(config: Config, model: str | None = None) -> None:
+def check_attribute_support(config: Config, model: str) -> None:
     """Raise a ValueError if attributes are configured but the model can't produce them."""
-    if not config.attributes:
-        return
-    model = model or config.model
-    if not llm.get_model(model).supports_schema:
+    if config.attributes and not llm.get_model(model).supports_schema:
         raise ValueError(
             f"Model {model} does not support schemas, which [attributes] requires. "
             "Use another model, or remove [attributes] from the configuration."
         )
 
 
-def _matches_type(value: Any, attribute: Attribute) -> bool:
-    if attribute.response_type == "list":
-        return isinstance(value, list) and all(isinstance(v, str) for v in value)
-    return isinstance(value, str)
-
-
-def _parse_attributes(text: str, attributes: dict[str, Attribute]) -> dict[str, Any]:
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"The model did not return valid JSON for the attributes: {e}") from e
-
-    if not isinstance(data, dict):
-        raise ValueError("The model did not return an object for the attributes")  # noqa: TRY004
-
-    invalid = [n for n, a in attributes.items() if not _matches_type(data.get(n), a)]
-    if invalid:
-        raise ValueError(f"The model returned missing or invalid attributes: {', '.join(invalid)}")
-    return {name: data[name] for name in attributes}
-
-
 def extract_attributes(document: str, config: Config, model: str) -> dict[str, Any]:
-    """Ask the LLM for the configured document-level attributes."""
+    """Ask the LLM for the configured document-level attributes.
+
+    Side effects: makes one (paid) LLM request, unless no attributes are configured.
+
+    Raises a ValueError if the response doesn't match the configured attributes.
+    """
     if not config.attributes:
         return {}
 
@@ -87,20 +61,8 @@ def extract_attributes(document: str, config: Config, model: str) -> dict[str, A
         ATTRIBUTES_PROMPT + document, schema=build_schema(config.attributes)
     )
     try:
-        return _parse_attributes(response.text(), config.attributes)
+        return _response_adapter(config.attributes).validate_json(response.text())
     except ValueError as e:
         # Directory imports skip files on ValueError, so make sure this is visible.
-        logger.error("%s", e)
+        logger.error("The model returned invalid attributes: %s", e)
         raise
-
-
-def filename_safe(attributes: dict[str, Any]) -> dict[str, Any]:
-    """Replace path separators and control characters, so model output can't change the path."""
-
-    def clean(value: str) -> str:
-        return re.sub(r"[/\\\x00-\x1f]+", "-", value)
-
-    return {
-        name: [clean(v) for v in value] if isinstance(value, list) else clean(value)
-        for name, value in attributes.items()
-    }

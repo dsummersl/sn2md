@@ -19,6 +19,8 @@ dependencies = [
   "pymupdf>=1.25.2,<2.0",
   "tqdm>=4.68.3,<5.0",
   "pydantic>=2.10.6,<3.0",
+  "typing-extensions>=4.12,<5.0",
+  "pathvalidate>=3.2,<4.0",
 ]
 
 [tool.basedpyright]
