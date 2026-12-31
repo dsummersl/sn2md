@@ -1,8 +1,10 @@
 import hashlib
 import logging
 import os
-import yaml
 from dataclasses import asdict
+
+import yaml
+
 from .types import ConversionMetadata
 
 logger = logging.getLogger(__name__)
@@ -12,7 +14,7 @@ def _load_metadata_unversioned(data) -> list[ConversionMetadata]:
     if isinstance(data, dict):
         data = [data]
     if not isinstance(data, list):
-        raise ValueError("Invalid metadata format")
+        raise ValueError("Invalid metadata format")  # noqa: TRY004 - callers skip files on ValueError
 
     entries = []
     for entry in data:
@@ -27,7 +29,7 @@ def _load_metadata_v1(data) -> list[ConversionMetadata]:
     if isinstance(data, dict):
         data = [data]
     if not isinstance(data, list):
-        raise ValueError("Invalid metadata format")
+        raise ValueError("Invalid metadata format")  # noqa: TRY004 - callers skip files on ValueError
 
     entries: list[ConversionMetadata] = []
     for entry in data:

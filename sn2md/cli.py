@@ -5,16 +5,16 @@ import tomllib
 import click
 from platformdirs import user_config_dir
 
+from sn2md import __version__
 from sn2md.importers.atelier import AtelierExtractor
 from sn2md.importers.pdf import PDFExtractor
 from sn2md.importers.png import PNGExtractor
-from sn2md import __version__
 
 from .importer import (
-    logger as importer_logger,
     import_supernote_directory_core,
     import_supernote_file_core,
 )
+from .importer import logger as importer_logger
 from .importers.note import NotebookExtractor
 from .types import Config
 

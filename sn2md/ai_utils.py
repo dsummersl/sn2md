@@ -1,7 +1,8 @@
 from io import BytesIO
-from PIL.Image import Image
 
 import llm
+from PIL.Image import Image
+
 
 def convert_image(
     text: str, attachment: llm.Attachment, api_key: str | None, model: str

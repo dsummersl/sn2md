@@ -1,6 +1,8 @@
 import os
 import shutil
+
 from supernotelib import Notebook
+
 from sn2md.types import ImageExtractor
 
 
