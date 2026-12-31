@@ -14,7 +14,7 @@ from sn2md.types import Config
 
 ATTRIBUTES = {
     "summary": "One sentence",
-    "people": {"type": "list", "description": "People mentioned"},
+    "people": {"type": "list", "prompt": "People mentioned"},
 }
 VALUES = {"summary": 'Ana\'s "plan": café/garden', "people": ["Ana", "Raj: B"]}
 
@@ -130,11 +130,11 @@ def test_config_from_toml(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(
         'model = "m"\n[attributes]\nsummary = "S"\n'
-        'people = { type = "list", description = "P" }\n'
+        'people = { type = "list", prompt = "P" }\n'
     )
     attributes = get_config(str(path)).attributes
-    assert (attributes["summary"].type, attributes["summary"].description) == ("string", "S")
-    assert (attributes["people"].type, attributes["people"].description) == ("list", "P")
+    assert (attributes["summary"].type, attributes["summary"].prompt) == ("string", "S")
+    assert (attributes["people"].type, attributes["people"].prompt) == ("list", "P")
 
 
 def test_cli_reports_misplaced_settings_without_values(tmp_path):

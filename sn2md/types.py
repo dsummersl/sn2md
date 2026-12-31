@@ -68,8 +68,8 @@ tags: supernote
 
 @dataclass(config=ConfigDict(extra="forbid"))
 class Attribute:
-    # What the LLM should put in this attribute.
-    description: str = ""
+    # Tells the LLM what to put in this attribute.
+    prompt: str = ""
     type: Literal["string", "list"] = "string"
 
 
@@ -117,7 +117,7 @@ class Config:
         if invalid:
             raise ValueError(f"{', '.join(map(str, invalid))}: not usable as an attribute name")
 
-        return {n: {"description": v} if isinstance(v, str) else v for n, v in value.items()}
+        return {n: {"prompt": v} if isinstance(v, str) else v for n, v in value.items()}
 
     def __post_init__(self):
         # support the deprecated configuration:

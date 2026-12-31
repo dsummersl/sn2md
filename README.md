@@ -187,7 +187,7 @@ Data available in .note source files:
 
 ### Document Attributes
 
-Attributes describe a document as a whole: a summary, the people it mentions, its topics, etc. List the ones you want in an `[attributes]` table, and describe each for the LLM:
+Attributes describe a document as a whole: a summary, the people it mentions, its topics, etc. List the ones you want in an `[attributes]` table, each with a prompt that tells the LLM what to put in it:
 
 ```toml
 model = "gpt-4o-mini"
@@ -195,7 +195,7 @@ model = "gpt-4o-mini"
 # Must be at the end of the file: TOML treats everything after this line as an attribute.
 [attributes]
 summary = "One sentence summary of the document"
-people = { type = "list", description = "People mentioned in the document" }
+people = { type = "list", prompt = "People mentioned in the document" }
 ```
 
 The default template adds them to the front matter:

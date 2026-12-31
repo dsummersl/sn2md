@@ -27,8 +27,8 @@ def _attribute_schema(attribute: Attribute) -> dict[str, Any]:
     schema: dict[str, Any] = {"type": "string"}
     if attribute.type == "list":
         schema = {"type": "array", "items": {"type": "string"}}
-    if attribute.description:
-        schema["description"] = attribute.description
+    if attribute.prompt:
+        schema["description"] = attribute.prompt
     return schema
 
 
