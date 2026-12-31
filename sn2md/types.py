@@ -70,7 +70,9 @@ tags: supernote
 class Attribute:
     # Tells the LLM what to put in this attribute.
     prompt: str = ""
-    type: Literal["string", "list"] = "string"
+    # The JSON type that the LLM must respond with, sent to it in the response schema:
+    # "string" is a JSON string, and "list" is a JSON array of strings.
+    response_type: Literal["string", "list"] = "string"
 
 
 # Errors must not echo the input, which can contain the API key.

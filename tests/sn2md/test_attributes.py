@@ -14,7 +14,7 @@ from sn2md.types import Config
 
 ATTRIBUTES = {
     "summary": "One sentence",
-    "people": {"type": "list", "prompt": "People mentioned"},
+    "people": {"response_type": "list", "prompt": "People mentioned"},
 }
 VALUES = {"summary": 'Ana\'s "plan": café/garden', "people": ["Ana", "Raj: B"]}
 
@@ -77,7 +77,7 @@ def test_default_template_writes_attributes_to_front_matter(tmp_path, fake_model
 
 def test_attributes_replace_default_front_matter(tmp_path, fake_model):
     fake_model.reply = '{"tags": ["a", "b"]}'
-    convert(tmp_path, Config(attributes={"tags": {"type": "list"}}))
+    convert(tmp_path, Config(attributes={"tags": {"response_type": "list"}}))
     text = (tmp_path / "out/test/test.md").read_text()
     assert text.count("tags:") == 1
     assert yaml.safe_load(text.split("---")[1])["tags"] == ["a", "b"]
@@ -130,11 +130,11 @@ def test_config_from_toml(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(
         'model = "m"\n[attributes]\nsummary = "S"\n'
-        'people = { type = "list", prompt = "P" }\n'
+        'people = { response_type = "list", prompt = "P" }\n'
     )
     attributes = get_config(str(path)).attributes
-    assert (attributes["summary"].type, attributes["summary"].prompt) == ("string", "S")
-    assert (attributes["people"].type, attributes["people"].prompt) == ("list", "P")
+    assert (attributes["summary"].response_type, attributes["summary"].prompt) == ("string", "S")
+    assert (attributes["people"].response_type, attributes["people"].prompt) == ("list", "P")
 
 
 def test_cli_reports_misplaced_settings_without_values(tmp_path):

@@ -195,7 +195,7 @@ model = "gpt-4o-mini"
 # Must be at the end of the file: TOML treats everything after this line as an attribute.
 [attributes]
 summary = "One sentence summary of the document"
-people = { type = "list", prompt = "People mentioned in the document" }
+people = { response_type = "list", prompt = "People mentioned in the document" }
 ```
 
 The default template adds them to the front matter:
@@ -209,7 +209,15 @@ people: ["Ana", "Raj"]
 ---
 ```
 
-- An attribute is either a `string` (the default) or a `list` of strings.
+Each attribute can be a plain string, which is its prompt, or a table with these settings:
+
+- `prompt`: Tells the LLM what to put in the attribute.
+- `response_type`: The JSON type the LLM must respond with. It is sent to the LLM as part of the response's JSON schema:
+  - `"string"` (default): a JSON string. Use it for a single value, such as a summary.
+  - `"list"`: a JSON array of strings. Use it for several values, such as people or tags.
+
+Notes:
+
 - An attribute named `tags` or `created` replaces the default one.
 - In your own `template`, use `{{ attributes.summary }}`. In front matter, use `{{ attributes.summary | to_yaml }}`, which quotes the value.
 - They also work in `output_filename_template` (slashes are replaced with `-`), but a re-run can produce a different name and leave the old file behind. They are not available in `output_path_template` or `image_output_path_template`.

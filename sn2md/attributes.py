@@ -25,7 +25,7 @@ Document:
 
 def _attribute_schema(attribute: Attribute) -> dict[str, Any]:
     schema: dict[str, Any] = {"type": "string"}
-    if attribute.type == "list":
+    if attribute.response_type == "list":
         schema = {"type": "array", "items": {"type": "string"}}
     if attribute.prompt:
         schema["description"] = attribute.prompt
@@ -55,7 +55,7 @@ def check_attribute_support(config: Config, model: str | None = None) -> None:
 
 
 def _matches_type(value: Any, attribute: Attribute) -> bool:
-    if attribute.type == "list":
+    if attribute.response_type == "list":
         return isinstance(value, list) and all(isinstance(v, str) for v in value)
     return isinstance(value, str)
 
