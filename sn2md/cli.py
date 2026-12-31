@@ -10,6 +10,7 @@ from sn2md.importers.atelier import AtelierExtractor
 from sn2md.importers.pdf import PDFExtractor
 from sn2md.importers.png import PNGExtractor
 
+from .attributes import check_attribute_support
 from .importer import (
     import_supernote_directory_core,
     import_supernote_file_core,
@@ -87,7 +88,12 @@ def get_config(config_file: str) -> Config:
 @click.pass_context
 def cli(ctx, config, output, force, progress, level, model):
     ctx.obj = {}
-    ctx.obj["config"] = get_config(config)
+    try:
+        ctx.obj["config"] = get_config(config)
+        model = model or ctx.obj["config"].model
+        check_attribute_support(ctx.obj["config"], model)
+    except ValueError as e:
+        raise click.ClickException(f"Invalid configuration ({config}): {e}") from e
     ctx.obj["output"] = output
     ctx.obj["force"] = force
     ctx.obj["level"] = level

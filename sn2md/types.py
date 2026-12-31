@@ -1,7 +1,13 @@
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
+from dataclasses import field
+from typing import Any, Literal
 
+from pydantic import ConfigDict, field_validator
 from pydantic.dataclasses import dataclass
 from supernotelib import Notebook
+
+from sn2md.templates import uses_variable
 
 TO_MARKDOWN_TEMPLATE = """###
 Context (the last few lines of markdown from the previous page):
@@ -22,8 +28,15 @@ Convert the following image to text.
 """
 
 DEFAULT_MD_TEMPLATE = """---
+{%- if "created" not in attributes %}
 created: {{year_month_day}}
+{%- endif %}
+{%- if "tags" not in attributes %}
 tags: supernote
+{%- endif %}
+{%- for name, value in attributes.items() %}
+{{ name }}: {{ value | to_yaml }}
+{%- endfor %}
 ---
 
 {{llm_output}}
@@ -56,7 +69,34 @@ tags: supernote
 """
 
 
-@dataclass
+@dataclass(config=ConfigDict(extra="forbid"))
+class Attribute:
+    # Tells the LLM what to put in this attribute.
+    prompt: str = ""
+    # The JSON type that the LLM must respond with, sent to it in the response schema:
+    # "string" is a JSON string, and "list" is a JSON array of strings.
+    response_type: Literal["string", "list"] = "string"
+
+
+def _reject_misplaced_settings(names: Iterable[str], settings: Iterable[str]) -> None:
+    # TOML puts every key that follows [attributes] in that table.
+    misplaced = [name for name in names if name in settings]
+    if misplaced:
+        raise ValueError(
+            f"{', '.join(misplaced)}: not allowed as an attribute name. "
+            "If this is a setting, move it above [attributes]"
+        )
+
+
+def _reject_invalid_names(names: Iterable[str]) -> None:
+    # Names like `items` would resolve to the dict method in templates.
+    invalid = [name for name in names if not name.isidentifier() or hasattr(dict, name)]
+    if invalid:
+        raise ValueError(f"{', '.join(invalid)}: not usable as an attribute name")
+
+
+# Errors must not echo the input, which can contain the API key.
+@dataclass(config=ConfigDict(hide_input_in_errors=True))
 class Config:
     # The path used to save the output files (images and output file). All template variables are available.
     output_path_template: str = "{{file_basename}}"
@@ -77,6 +117,27 @@ class Config:
 
     # The API key, deprecated - use `api_key`
     openai_api_key: str | None = None
+
+    # Attributes of the whole document, extracted by the LLM from the converted text.
+    attributes: dict[str, Attribute] = field(default_factory=dict)
+
+    @field_validator("output_path_template", "image_output_path_template")
+    @classmethod
+    def _reject_attributes_in_path(cls, template: str) -> str:
+        # These paths are needed before the LLM is called, to check for changes.
+        if uses_variable(template, "attributes"):
+            raise ValueError("attributes can't be used in this template")
+        return template
+
+    @field_validator("attributes", mode="before")
+    @classmethod
+    def _expand_prompt_shorthand(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+
+        _reject_misplaced_settings(value, cls.__annotations__)
+        _reject_invalid_names(value)
+        return {n: {"prompt": v} if isinstance(v, str) else v for n, v in value.items()}
 
     def __post_init__(self):
         # support the deprecated configuration:
