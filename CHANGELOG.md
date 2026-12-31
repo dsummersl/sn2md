@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Adds an `attributes` configuration option to extract document-level attributes (summary, people, etc) with the LLM.
+
 ## v2.6.0
 
 ### Added

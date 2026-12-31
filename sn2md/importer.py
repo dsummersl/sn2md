@@ -11,6 +11,7 @@ from jinja2 import Template
 from supernotelib import Notebook
 
 from sn2md.ai_utils import image_to_markdown, image_to_text
+from sn2md.attributes import JINJA_ENV, extract_attributes, filename_safe
 from sn2md.importers.atelier import AtelierExtractor
 from sn2md.importers.pdf import PDFExtractor
 from sn2md.importers.png import PNGExtractor
@@ -137,6 +138,7 @@ def create_context(
     model: str,
     template_output: str,
     image_relative_path: str = ".",
+    attributes: dict | None = None,
 ) -> dict:
     file_basename = os.path.splitext(os.path.basename(file_name))[0]
     images = [
@@ -153,6 +155,7 @@ def create_context(
         "markdown": template_output,
         "llm_output": template_output,
         "images": images,
+        "attributes": attributes or {},
         **create_basic_context(file_basename, file_name),
     }
 
@@ -181,8 +184,10 @@ def generate_output(
 ) -> None:
     jinja_markdown = template.render(context)
 
-    output_filename_template = Template(config.output_filename_template)
-    output_filename = output_filename_template.render(context)
+    output_filename_template = JINJA_ENV.from_string(config.output_filename_template)
+    output_filename = output_filename_template.render(
+        {**context, "attributes": filename_safe(context["attributes"])}
+    )
 
     output_path_template = Template(config.output_path_template)
     output_path = output_path_template.render(context)
@@ -234,10 +239,11 @@ def import_supernote_file_core(
         verify_metadata_file(config, output, file_name)
 
     model = model if model else config.model
-    template = Template(config.template)
+    template = JINJA_ENV.from_string(config.template)
 
     with generate_images(image_extractor, file_name, output) as pngs:
         template_output = process_pages(pngs, config, model, progress)
+        attributes = extract_attributes(template_output, config, model)
 
         notebook = image_extractor.get_notebook(file_name)
 
@@ -258,7 +264,14 @@ def import_supernote_file_core(
         image_relative_path = os.path.relpath(image_path_full, output_path_full)
 
         context = create_context(
-            notebook, pngs, config, file_name, model, template_output, image_relative_path
+            notebook,
+            pngs,
+            config,
+            file_name,
+            model,
+            template_output,
+            image_relative_path,
+            attributes,
         )
 
         generate_output(pngs, config, context, file_name, output, template, image_path_full)

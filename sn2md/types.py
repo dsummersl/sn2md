@@ -1,5 +1,8 @@
 from abc import ABC, abstractmethod
+from dataclasses import field
+from typing import Any, Literal
 
+from pydantic import ConfigDict, field_validator
 from pydantic.dataclasses import dataclass
 from supernotelib import Notebook
 
@@ -22,8 +25,15 @@ Convert the following image to text.
 """
 
 DEFAULT_MD_TEMPLATE = """---
+{%- if "created" not in attributes %}
 created: {{year_month_day}}
+{%- endif %}
+{%- if "tags" not in attributes %}
 tags: supernote
+{%- endif %}
+{%- for name, value in attributes.items() %}
+{{ name }}: {{ value | to_yaml }}
+{%- endfor %}
 ---
 
 {{llm_output}}
@@ -56,7 +66,15 @@ tags: supernote
 """
 
 
-@dataclass
+@dataclass(config=ConfigDict(extra="forbid"))
+class Attribute:
+    # What the LLM should put in this attribute.
+    description: str = ""
+    type: Literal["string", "list"] = "string"
+
+
+# Errors must not echo the input, which can contain the API key.
+@dataclass(config=ConfigDict(hide_input_in_errors=True))
 class Config:
     # The path used to save the output files (images and output file). All template variables are available.
     output_path_template: str = "{{file_basename}}"
@@ -77,6 +95,29 @@ class Config:
 
     # The API key, deprecated - use `api_key`
     openai_api_key: str | None = None
+
+    # Attributes of the whole document, extracted by the LLM from the converted text.
+    attributes: dict[str, Attribute] = field(default_factory=dict)
+
+    @field_validator("attributes", mode="before")
+    @classmethod
+    def _parse_attributes(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+
+        # TOML puts every key that follows [attributes] in that table.
+        misplaced = [name for name in value if name in cls.__annotations__]
+        if misplaced:
+            raise ValueError(
+                f"{', '.join(misplaced)}: not allowed as an attribute name. "
+                "If this is a setting, move it above [attributes]"
+            )
+        # Names like `items` would resolve to the dict method in templates.
+        invalid = [n for n in value if not str(n).isidentifier() or hasattr(dict, str(n))]
+        if invalid:
+            raise ValueError(f"{', '.join(map(str, invalid))}: not usable as an attribute name")
+
+        return {n: {"description": v} if isinstance(v, str) else v for n, v in value.items()}
 
     def __post_init__(self):
         # support the deprecated configuration:

@@ -57,6 +57,7 @@ Values that you can configure:
   to help the AI understand the context of the previous page.
 - `title_prompt`: The prompt sent to the OpenAI API to decode any titles (H1-H4 supernote highlights).
 - `model`: The model to use (default: `gpt-4o-mini`). Supports OpenAI out of the box, but additional providers can be configured (see below).
+- `attributes`: Attributes to extract from the document as a whole, such as a summary (default: none, see [below](#document-attributes)).
 - `api_key`: Your Service provider's API key (defaults to the environmental variable required by the model you've provided. For instance, for OpenAI models `$OPENAI_API_KEY`).
 
 Example instructing the AI to convert text to pirate speak:
@@ -105,8 +106,15 @@ output. The default template is:
 
 ```jinja
 ---
+{%- if "created" not in attributes %}
 created: {{year_month_day}}
+{%- endif %}
+{%- if "tags" not in attributes %}
 tags: supernote
+{%- endif %}
+{%- for name, value in attributes.items() %}
+{{ name }}: {{ value | to_yaml }}
+{%- endfor %}
 ---
 
 {{llm_output}}
@@ -153,6 +161,7 @@ Basic data about the source file (.note, etc):
 Data extracted when converting the source file:
 
 - `llm_output`: The content of the source file (deprecated `markdown` field still available as well).
+- `attributes`: The [document attributes](#document-attributes) that you've configured (empty by default).
 - `images`: an array of image objects with the following properties:
   - `name`: The name of the image file.
   - `rel_path`: The relative path to the image file to where the file was run
@@ -175,6 +184,36 @@ Data available in .note source files:
   - `level`: The level of the title (1-4).
   - `content`: The content of the title. If the area of the title appears to be text,
     the text, otherwise a description of it.
+
+### Document Attributes
+
+Attributes describe a document as a whole: a summary, the people it mentions, its topics, etc. List the ones you want in an `[attributes]` table, and describe each for the LLM:
+
+```toml
+model = "gpt-4o-mini"
+
+# Must be at the end of the file: TOML treats everything after this line as an attribute.
+[attributes]
+summary = "One sentence summary of the document"
+people = { type = "list", description = "People mentioned in the document" }
+```
+
+The default template adds them to the front matter:
+
+```yaml
+---
+created: 2024-05-12
+tags: supernote
+summary: "Planning the garden with Ana"
+people: ["Ana", "Raj"]
+---
+```
+
+- An attribute is either a `string` (the default) or a `list` of strings.
+- An attribute named `tags` or `created` replaces the default one.
+- In your own `template`, use `{{ attributes.summary }}`. In front matter, use `{{ attributes.summary | to_yaml }}`, which quotes the value.
+- They also work in `output_filename_template` (slashes are replaced with `-`), but a re-run can produce a different name and leave the old file behind. They are not available in `output_path_template` or `image_output_path_template`.
+- Extraction takes one more LLM call per document, using the converted text. It requires a model with [schema support](https://llm.datasette.io/en/stable/schemas.html).
 
 ### Other LLM Models
 
