@@ -1,25 +1,24 @@
 import base64
-from typing import Generator
-import uuid
-import shutil
 import logging
 import os
+import shutil
+import uuid
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
 
 from jinja2 import Template
 from supernotelib import Notebook
+from tqdm import tqdm
 
 from sn2md.ai_utils import image_to_markdown, image_to_text
 from sn2md.attributes import JINJA_ENV, extract_attributes, filename_safe
 from sn2md.importers.atelier import AtelierExtractor
+from sn2md.importers.note import NotebookExtractor, convert_binary_to_image
 from sn2md.importers.pdf import PDFExtractor
 from sn2md.importers.png import PNGExtractor
-from sn2md.types import Config, ImageExtractor
-from sn2md.importers.note import NotebookExtractor, convert_binary_to_image
 from sn2md.metadata import check_metadata_file, write_metadata_file
-
-from tqdm import tqdm
+from sn2md.types import Config, ImageExtractor
 
 logger = logging.getLogger(__name__)
 

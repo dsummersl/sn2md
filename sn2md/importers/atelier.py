@@ -37,7 +37,7 @@ def find_content_bounding_box(tile_dict: list[dict]) -> tuple[int, int, int, int
     has_tiles = False
 
     for tile_data in tile_dict:
-        for tid in tile_data.keys():
+        for tid in tile_data:
             has_tiles = True
             row, col = tid_to_row_col(tid)
             x = row * TILE_PIXELS
@@ -152,7 +152,7 @@ def _make_full_image(
     logger.debug("output size: %s", canvas_x_y)
 
     for v in tiles_data:
-        for tid in v.keys():
+        for tid in v:
             logger.debug("Tile ID %d: %s", tid, tid_to_row_col(tid))
     MAX_DIMENSION = 50000  # 50k pixels, a very generous limit
     if content_width > MAX_DIMENSION or content_height > MAX_DIMENSION:
@@ -169,7 +169,7 @@ def _make_full_image(
     offset_y = (canvas_height - content_height) // 2
 
     for tile_dict in reversed(tiles_data):
-        for tid in tile_dict.keys():
+        for tid in tile_dict:
             tile_data = tile_dict[tid]
             tile = Image.open(io.BytesIO(tile_data)).convert("RGBA")
 

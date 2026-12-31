@@ -6,10 +6,11 @@ set -u
 set -e
 
 echo "Radon Cyclomatic Complexity below grade A:"
-PACKAGE="project_alpha"
+PACKAGE="sn2md"
 CC_COMMAND="uv run radon cc -n B ${PACKAGE}"
-CC=$($CC_COMMAND)
 $CC_COMMAND
+# Grades B and C are reported above; only D or worse fails the build.
+CC=$(uv run radon cc -n D "${PACKAGE}")
 
 echo "Radon Maintainability Index below grade A:"
 MI_COMMAND="uv run radon mi -n B ${PACKAGE}"

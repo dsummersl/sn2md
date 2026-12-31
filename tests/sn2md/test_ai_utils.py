@@ -1,10 +1,10 @@
 from pathlib import Path
 from unittest.mock import patch
 
+from llm import Attachment
 from PIL import Image
 
-from sn2md.ai_utils import image_to_markdown, image_to_text, _image_to_bytes, convert_image
-from llm import Attachment
+from sn2md.ai_utils import _image_to_bytes, convert_image, image_to_markdown, image_to_text
 
 
 @patch("sn2md.ai_utils.llm.get_model")
